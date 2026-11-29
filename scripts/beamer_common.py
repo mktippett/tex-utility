@@ -852,6 +852,10 @@ _DISPLAY_MATH_CLOSE_RE = re.compile(
     r'(?:\\\]|\\end\{(?:equation|align|gather|multline|eqnarray)\*?\}|\$\$)\s*$'
 )
 
+_TRAILING_EQ_NUMBERING_RE = re.compile(
+    r'(?:\s*\\(?:label|tag\*?)\{[^{}]*\}|\s*\\(?:nonumber|notag)\b)+\s*$'
+)
+
 
 def _item_needs_period(item):
     """
@@ -861,11 +865,13 @@ def _item_needs_period(item):
     is checked for punctuation *before* that closer, since the sentence-
     ending period conventionally sits inside the math (e.g. '\\,.\\]')
     rather than after it -- otherwise a period gets appended after the
-    closer too, producing a doubled '.\\].'.
+    closer too, producing a doubled '.\\].'.  Trailing equation-numbering
+    commands (\\label{}, \\tag{}, \\nonumber, \\notag) are skipped too, so
+    '... .\\label{eq:x} \\end{equation}' is recognized as punctuated.
     """
     m = _DISPLAY_MATH_CLOSE_RE.search(item)
     if m:
-        pre = item[:m.start()].rstrip()
+        pre = _TRAILING_EQ_NUMBERING_RE.sub('', item[:m.start()]).rstrip()
         return not pre or pre[-1] not in '.!?:'
     return item[-1] not in '.!?:'
 

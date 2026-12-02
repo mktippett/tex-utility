@@ -122,6 +122,8 @@ never writes to the input. Output goes to `<stem>_SUBMIT/`: `main.tex`,
 upload it). Its last lines tell you whether the folder is ready:
 `Compiled main.pdf with xelatex (…): 0 undefined ref(s), 0 undefined citation(s)`.
 If `main.tex` doesn't compile, it prints the LaTeX error and exits 1.
+Give it the `.tex`, not the `.pdf`; a PDF is refused with a pointer to
+`split_pdf.py`.
 
 | Option | Use when |
 |--------|----------|

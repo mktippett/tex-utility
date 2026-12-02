@@ -950,6 +950,27 @@ def check_todo_gate():
             _failures.append('  FAIL  TODO gate --allow-todo: main.tex not written')
 
 
+def check_non_tex_input():
+    """extract_main given a PDF (e.g. a split_pdf.py command line) exits with
+    a one-line verdict instead of a UnicodeDecodeError traceback."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        pdf = Path(tmpdir) / 'paper.pdf'
+        pdf.write_bytes(b'%PDF-1.7\n%\xd0\xd4\xc5\xd8\n')
+        r = subprocess.run(
+            [PYTHON, str(SCRIPTS_DIR / 'extract_main.py'), str(pdf), '18',
+             '--no-figures', '--no-bib', '--no-compile'],
+            capture_output=True, text=True)
+        if r.returncode == 0:
+            _failures.append('  FAIL  non-.tex input: expected nonzero exit')
+        if 'Traceback' in r.stderr:
+            _failures.append(f'  FAIL  non-.tex input: traceback\n{r.stderr}')
+        check('non-.tex input: verdict names the file and split_pdf.py',
+              r.stderr, r'FAIL: expected the combined \.tex file, got .*paper\.pdf'
+              r' \(to split a PDF into main and SI, use split_pdf\.py\)')
+        if (Path(tmpdir) / 'paper_SUBMIT').exists():
+            _failures.append('  FAIL  non-.tex input: output dir created')
+
+
 def _run_package(src, outdir, env=None):
     return subprocess.run(
         [PYTHON, str(SCRIPTS_DIR / 'extract_main.py'),
@@ -1274,6 +1295,7 @@ def main():
         ('text-only SI checklist (e2e)', check_text_only_si),
         ('graphics path rebasing (unit)', check_rebase_paths_unit),
         ('extract_main TODO gate (e2e)', check_todo_gate),
+        ('extract_main non-.tex input (e2e)', check_non_tex_input),
         ('test-compile engine choice (unit)', check_choose_engine_unit),
         ('extract_main support files + test compile (e2e)', check_compile_and_package),
     ]

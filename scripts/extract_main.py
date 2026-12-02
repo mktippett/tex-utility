@@ -985,6 +985,13 @@ def main():
                               'text (preview only; not for submission)')
     args = parser.parse_args()
 
+    suffix = Path(args.combined_tex).suffix.lower()
+    if suffix != '.tex':
+        hint = (' (to split a PDF into main and SI, use split_pdf.py)'
+                if suffix == '.pdf' else '')
+        sys.exit(f'FAIL: expected the combined .tex file, got '
+                 f'{args.combined_tex}{hint}')
+
     extract_main(args.combined_tex, args.combined_aux, args.bbl, args.outdir,
                   make_figures=not args.no_figures,
                   inline_bib=not args.no_bib,

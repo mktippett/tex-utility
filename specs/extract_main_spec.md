@@ -417,6 +417,7 @@ not touched.
 
 | Situation | Handling |
 |-----------|----------|
+| Input isn't a `.tex` file (e.g. the `.pdf`, as when a `split_pdf.py` command line is reused) | Abort before reading, nothing written: `FAIL: expected the combined .tex file, got X`; a `.pdf` adds a pointer to `split_pdf.py` |
 | No SI boundary found | Abort, nothing written; error message suggests `--no-si` |
 | Live `\TODO{}`/`\todo{}` in the main text (§4.2b) | Abort, nothing written, lines listed; `--allow-todo` downgrades to a warning |
 | `--no-si` | Boundary detection and SI stripping skipped; ref flattening (no-op without S-labels), path rebasing, `.bbl` inlining, and figure extraction still run |
@@ -470,3 +471,4 @@ not touched.
 | 2026-11-05 | AMS→xelatex default marked **unconfirmed** in §4.9.2 rationale, the `ENGINE_BY_CLASS_PREFIX` comment, the module docstring, the `--engine` help text and the README (new Quick-reference warning "AMS + XeLaTeX is unconfirmed"). AMS documents nothing about XeLaTeX and its template README says pdflatex; the evidence is one system PDF (JAMC-D-26-0206_R1). User emailed AMS 2026-11-05. No behavior change. **Open item:** on AMS's reply, either drop the caveats or switch `ametsoc` back to `pdflatex` | Yes |
 | 2026-11-08 | New `inline_table_inputs` (§4.6c), GitHub issue #1: the converters now keep `\input{file}` inside table floats, and `main.tex` compiles in `outdir` where those files don't exist, so the contents are frozen into `main.tex` at submission. Unit test `check_inline_table_inputs_unit`. Verified on a scratch deck, AGU (pdflatex) and AMS (xelatex): 2 tables inlined, no `\input` left, test compile clean with `TEXINPUTS` unset | Yes |
 | 2026-11-14 | New TODO gate (§4.2b): `find_todos`, `--allow-todo`. Companion to the converters now carrying user macros (incl. `\TODO`) into the manuscript preamble. Test `check_todo_gate` (e2e): 2 live uses at lines 4 and 6 reported, commented and SI uses ignored, nothing written; `--allow-todo` warns and writes `main.tex`. Real paper: `slides-clim-v1` AMS conversion → `FAIL: 3 \TODO{} remain ... (input line(s) 326, 339, 343)` | Yes |
+| 2026-12-02 | Given `enso-global-temperature-r1.pdf 18` (a `split_pdf.py` command line), the script died with `UnicodeDecodeError: ... byte 0xd0 in position 10` (the PDF's binary header comment). `main()` now refuses a non-`.tex` input with a one-line verdict, naming `split_pdf.py` for a `.pdf` (§5). Test `check_non_tex_input` (e2e) was confirmed to fail on the old code (traceback). Re-run on the real paper: one-line FAIL, exit 1 | Yes |

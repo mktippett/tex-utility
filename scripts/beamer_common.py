@@ -1357,6 +1357,7 @@ def extract_sentinel_block(body, label):
     Return (start, end, inner_text) or None.
 
     label is a canonical name from _SENTINEL_ALIASES (DATA, COI, ACKS).
+    inner_text has its comments stripped, as preprocess_body does for the body.
     Matches line-anchored sentinels under any accepted spelling:
         %% <NAME>_BEGIN
         ...inner_text...
@@ -1369,7 +1370,15 @@ def extract_sentinel_block(body, label):
     m_begin = begin_pat.search(body)
     m_end   = end_pat.search(body)
     if m_begin and m_end and m_begin.end() < m_end.start():
-        return m_begin.start(), m_end.end(), body[m_begin.end():m_end.start()]
+        # The block is cut from the raw source, before preprocess_body strips
+        # comments from the body, so strip them here too: otherwise a
+        # commented-out line is joined into the paragraph and its "%" hides
+        # everything after it (e.g. a commented "% \item" as the first
+        # Acknowledgments item emptied the section; slides-mjo-v6).
+        inner = re.sub(r'^[ \t]*(?<!\\)%[^\n]*\n?', '', body[m_begin.end():m_end.start()],
+                       flags=re.MULTILINE)
+        inner = re.sub(r'(?<!\\)%[^\n]*', '', inner)
+        return m_begin.start(), m_end.end(), inner
     return None
 
 

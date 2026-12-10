@@ -480,6 +480,8 @@ to Beamer (no nav-bar entries, no `\section*` clutter).
   `\section*{Conflict of Interest}`, `\acknowledgments`. AMS:
   `\datastatement` (from `DATA`), `\acknowledgments` (from `ACKS`,
   with the `COI` text appended — AMS has no COI section).
+- `%` comments inside the frames are dropped, as in the body, so a
+  commented-out `\item` (e.g. an acknowledgment held back) is safe.
 - Legacy spellings from when the sentinels were AGU-only are accepted
   indefinitely: `AGU_OPENRESEARCH` (= `DATA`), `AGU_COI`, `AGU_ACKS`, and
   `%% AGU_EMAIL:` (= `%% EMAIL:`). Existing decks need no changes.

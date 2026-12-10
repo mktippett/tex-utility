@@ -96,6 +96,19 @@ def check_user_macros(text):
 # AGU checks
 # ---------------------------------------------------------------------------
 
+def _check_list_comments(text):
+    """Endmatter sentinel blocks get the body's comment stripping, so a
+    comment never hides other text: the fixture's Acknowledgments list opens
+    with a commented-out \\item and has an item ending in an inline comment
+    (2026-12-10, slides-mjo-v6: the section came out empty)."""
+    check('list: commented-out item dropped', text, r'Commented2025', present=False)
+    check('list: item after comment-only line live', text,
+          r'^[^%\n]*NSF grant AGS-0000000', flags=re.MULTILINE)
+    check('list: item after inline comment live', text,
+          r'^[^%\n]*The authors thank the NeuralGCM development team',
+          flags=re.MULTILINE)
+
+
 def check_agu(text):
     check('column env tags stripped', text, r'\\(begin|end)\{column\}', present=False)
     check('column env content kept',  text, r'Left column environment content')
@@ -209,6 +222,7 @@ def check_agu(text):
     check('COI section',               text, r'\\section\*\{Conflict of Interest\}')
     check('acknowledgments cmd',       text, r'\\acknowledgments')
     check('acks content',              text, r'NSF grant AGS-0000000')
+    _check_list_comments(text)
     check('bibliography',              text, r'\\bibliography\{refs\}')
     n_bib = len(re.findall(r'\\bibliography\{refs\}', text))
     if n_bib != 1:
@@ -296,6 +310,7 @@ def check_manuscript(text):
     # --- endmatter from sentinels ---
     check('acknowledgments cmd',       text, r'^\\acknowledgments', flags=re.MULTILINE)
     check('acks content',              text, r'NSF grant AGS-0000000')
+    _check_list_comments(text)
     check('COI folded into acks',      text, r'declare no conflicts of interest')
     check('datastatement cmd',         text, r'^\\datastatement', flags=re.MULTILINE)
     check('datastatement content',     text, r'zenodo\.org/record/test')

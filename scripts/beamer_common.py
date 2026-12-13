@@ -868,12 +868,15 @@ def _item_needs_period(item):
     closer too, producing a doubled '.\\].'.  Trailing equation-numbering
     commands (\\label{}, \\tag{}, \\nonumber, \\notag) are skipped too, so
     '... .\\label{eq:x} \\end{equation}' is recognized as punctuated.
+    Trailing closing quotes ('' ' ") are skipped as well: American style
+    puts the period inside the quote, so '... why.''' is punctuated.
     """
     m = _DISPLAY_MATH_CLOSE_RE.search(item)
     if m:
         pre = _TRAILING_EQ_NUMBERING_RE.sub('', item[:m.start()]).rstrip()
         return not pre or pre[-1] not in '.!?:'
-    return item[-1] not in '.!?:'
+    pre = item.rstrip('\'"')
+    return not pre or pre[-1] not in '.!?:'
 
 
 def _flatten_lists(content):

@@ -168,6 +168,8 @@ def check_agu(text):
     check('list display math: no period after labeled equation', text,
           r'Q = c/d \.\\label\{eq:listratio\}\s*\\end\{equation\}\s*'
           r'(?:\\end\{linenomath\*\}\s*)?Ratio items end here\.')
+    check('list item ending in closing quote: no extra period', text,
+          r"not clear to us why\.'' *\n")
     check('framebreak stripped', _body(text), r'\\framebreak', present=False)
     check('side caption not loose after float', text,
           r'\\end\{figure\}\s*(?:%TC:ignore\s*)?\\caption\{Side caption', present=False)
@@ -376,6 +378,8 @@ def check_manuscript(text):
     check('list display math: no period after labeled equation', text,
           r'Q = c/d \.\\label\{eq:listratio\}\s*\\end\{equation\}\s*'
           r'(?:\\end\{linenomath\*\}\s*)?Ratio items end here\.')
+    check('list item ending in closing quote: no extra period', text,
+          r"not clear to us why\.'' *\n")
     check('framebreak stripped', _body(text), r'\\framebreak', present=False)
     check('side caption not loose after float', text,
           r'\\end\{figure\}\s*(?:%TC:ignore\s*)?\\caption\{Side caption', present=False)

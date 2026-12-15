@@ -109,9 +109,11 @@ def _remap_citations_to_apacite(text):
       \citep{key}               -> \cite{key}
       \citep[post]{key}         -> \cite[post]{key}
       \citep[pre][post]{key}    -> \cite<pre>[post]{key}
-      \citealp{key}             -> \cite{key}
-      \citeauthor{key}          -> \citeA{key}
-      \citeyear{key}            -> \citeyear{key}      (unchanged; apacite has \citeyear)
+      \citealp{key}             -> \citeNP{key}         (no parentheses)
+      \citealp[post]{key}       -> \citeNP[post]{key}
+      \citealp[pre][post]{key}  -> \citeNP<pre>[post]{key}
+      \citeauthor{key}          -> \citeauthor{key}    (unchanged; apacite has it)
+      \citeyear{key}            -> \citeyearNP{key}    (apacite's \citeyear adds parentheses)
     """
     # \citet[pre][post]{key} -> \citeA<pre>[post]{key} or \citeA[post]{key}
     def _citet_two_args(m):
@@ -133,12 +135,15 @@ def _remap_citations_to_apacite(text):
     # \citep{key} -> \cite{key}
     text = re.sub(r'\\citep\{', r'\\cite{', text)
 
-    # \citealp -> \cite  (no parentheses in apacite; closest match)
-    text = re.sub(r'\\citealp\[([^\]]*)\]\{', r'\\cite[\1]{', text)
-    text = re.sub(r'\\citealp\{', r'\\cite{', text)
+    # \citealp -> \citeNP  (apacite's no-parentheses form: "Author, Year")
+    text = re.sub(r'\\citealp\[([^\]]*)\]\[([^\]]*)\]\{', r'\\citeNP<\1>[\2]{', text)
+    text = re.sub(r'\\citealp\[([^\]]*)\]\{', r'\\citeNP[\1]{', text)
+    text = re.sub(r'\\citealp\{', r'\\citeNP{', text)
 
-    # \citeauthor -> \citeA
-    text = re.sub(r'\\citeauthor\{', r'\\citeA{', text)
+    # \citeauthor is left as is: apacite defines it (author names only).
+
+    # \citeyear -> \citeyearNP  (apacite's \citeyear prints "(1963)")
+    text = re.sub(r'\\citeyear(?=[\[{<])', r'\\citeyearNP', text)
 
     return text
 

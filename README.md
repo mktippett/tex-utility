@@ -637,7 +637,8 @@ main text, and `main-and-si-SI.pdf` for the SI.
 - Author affiliations use `\affil{1}`, `\affil{2}`, … (number-based)
 - `\begin{abstract}...\end{abstract}` environment
 - `\section*{Plain Language Summary}` and its frames extracted into the preamble PLS block
-- `apacite` — `\citet{key}` → `\citeA{key}`, `\citep{key}` → `\cite{key}`
+- `apacite` — `\citet{key}` → `\citeA{key}`, `\citep{key}` → `\cite{key}`,
+  `\citealp{key}` → `\citeNP{key}`, `\citeyear{key}` → `\citeyearNP{key}`
   (applied to the body and to the abstract / Plain Language Summary /
   key points extracted into the preamble)
 - `\bibliographystyle` is stripped (the class loads `apacite` automatically)

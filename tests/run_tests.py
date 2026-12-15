@@ -147,6 +147,13 @@ def check_agu(text):
     check('citet[pre][post]→citeA<>',  text, r'\\citeA<see>\[their Fig')
     check('citet[][post]→citeA[post]', text, r'\\citeA\[p\.~5\]\{jones2019\}')
     check('citep[pre][post]→cite<>[]', text, r'\\cite<cf\.>\[Table~2\]\{brown2021\}')
+    check('citealp→citeNP',            text, r'\(\\citeNP\{xie1963\}, as translated')
+    check('citealp[post]→citeNP[post]', text, r'\\citeNP\[p\.~3\]\{li2018\}')
+    check('citealp[pre][]→citeNP<>[]', text, r'\\citeNP<cf\.>\[\]\{zhang2005\}')
+    check('no raw \\citealp',          text, r'\\citealp', present=False)
+    check('citeauthor unchanged',      text, r'\\citeauthor\{lau2012\}')
+    check('citeyear→citeyearNP',       text, r'\(\\citeyearNP\{lau2012\}\)')
+    check('no citealp→\\cite',         text, r'\\cite\{xie1963\}', present=False)
     check('no raw \\citet',            text, r'\\citet\{', present=False)
     check('no raw \\citep',            text, r'\\citep\{', present=False)
 

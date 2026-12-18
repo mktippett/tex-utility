@@ -32,8 +32,8 @@ tools for `~/tex/bib`. User-facing docs: `README.md`. Behavior and history:
   `~/tex/papers/`; never write converter output into those directories
   unless the user asks. Compile-check with the journal class copied next to
   the output.
-- **Specs:** every behavior change updates `specs/<script>_spec.md` and adds
-  a changelog row. Things found but not fixed go in the spec's open-items
+- **Specs:** flag every behavior change at the end of the response; update
+  `specs/<script>_spec.md` and its changelog at `/wrap-up`. Things found but not fixed go in the spec's open-items
   table, worded as the decision to be made.
 - **README:** the user runs this a few times a year, so the README is a
   reminder sheet. Any change to the interface, workflow, or output updates the

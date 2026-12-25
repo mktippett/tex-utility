@@ -879,32 +879,76 @@ def _item_needs_period(item):
     return not pre or pre[-1] not in '.!?:'
 
 
+_LIST_TOKEN_RE = re.compile(
+    r'\\(?:(begin|end)\{(enumerate|itemize|description)\}|item\b)'
+)
+_LIST_END_RE = re.compile(r'\\end\{(?:enumerate|itemize|description)\}$')
+
+
+def _split_list_items(content, start):
+    """
+    Split the list whose body begins at `start` into its own items.
+
+    Returns (items, end), where end is the position after the matching
+    \\end{...}, or None if the list is never closed.  Lists nested inside an
+    item stay in that item verbatim, set off by blank lines (so that
+    _join_paragraph_lines leaves them alone) and with inner blank lines removed.
+    """
+    items = ['']
+    depth = 0
+    pos = start
+    for m in _LIST_TOKEN_RE.finditer(content, start):
+        kind = m.group(1)
+        if kind == 'begin':
+            if depth == 0:
+                items[-1] += content[pos:m.start()]
+                pos = m.start()
+            depth += 1
+        elif kind == 'end' and depth == 0:
+            items[-1] += content[pos:m.start()]
+            return items, m.end()
+        elif kind == 'end':
+            depth -= 1
+            if depth == 0:
+                nested = re.sub(r'\n\s*\n', '\n', content[pos:m.end()])
+                items[-1] = items[-1].rstrip() + '\n\n' + nested + '\n\n'
+                pos = m.end()
+        elif depth == 0:
+            items[-1] += content[pos:m.start()]
+            items.append('')
+            pos = m.end()
+    return None
+
+
 def _flatten_lists(content):
     """
-    Convert enumerate and itemize environments to prose paragraphs.
-    Each \\item becomes a sentence (appending '.' if needed).
+    Convert top-level enumerate and itemize environments to prose paragraphs.
+    Each \\item becomes a sentence (appending '.' if needed).  A list nested
+    inside an item is kept as a list; the text after it starts a new paragraph.
     """
     result = []
     pos = 0
-    list_pat = re.compile(
-        r'\\begin\{(enumerate|itemize)\}(.*?)\\end\{(?:enumerate|itemize)\}',
-        re.DOTALL
-    )
-    for m in list_pat.finditer(content):
+    begin_pat = re.compile(r'\\begin\{(?:enumerate|itemize)\}')
+    while True:
+        m = begin_pat.search(content, pos)
+        split = _split_list_items(content, m.end()) if m else None
+        if split is None:
+            break
         result.append(content[pos:m.start()])
-        items_text = m.group(2)
-        items = re.split(r'\\item\b', items_text)
-        sentences = []
+        items, pos = split
+        text = ''
         for item in items:
             item = item.strip()
             if not item:
                 continue
-            if _item_needs_period(item):
+            ends_with_list = _LIST_END_RE.search(item)
+            if not ends_with_list and _item_needs_period(item):
                 item += '.'
-            sentences.append(item)
-        if sentences:
-            result.append('\n' + ' '.join(sentences) + '\n')
-        pos = m.end()
+            text += item + ('\n\n' if ends_with_list else ' ')
+        if text:
+            result.append('\n' + text.rstrip() + '\n')
+            if _LIST_END_RE.search(text.rstrip()):
+                result.append('\n')
     result.append(content[pos:])
     return ''.join(result)
 

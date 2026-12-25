@@ -222,6 +222,8 @@ Things to fill in before sending to coauthors:
   the Beamer preamble; the converter inserts it into `\correspondingauthor{}{}` automatically
 - Three key points in `\begin{keypoints}` (max 140 characters each)
 - Plain Language Summary
+- Nested lists: a list inside a list item is kept as a list, which AGU does not
+  allow in the text; search for `\begin{itemize}` and rewrite as prose
 - If sentinels were used: review extracted Open Research, COI, Acknowledgments text
 - If sentinels were not used: fill in the stub placeholders for those three sections
 - Run `texcount <output>_agu.tex` to get a word count; `%TC:ignore` markers are already
@@ -410,8 +412,10 @@ Write items as complete, self-contained sentences for the best result:
 \end{itemize}
 ```
 
-AGU does not allow bulleted lists; all lists are converted to prose
-regardless of whether they are `enumerate` or `itemize`.
+A list nested inside an item is kept as a list; only the outer list becomes
+prose, and the item after the nested list starts a new paragraph. AGU does not
+allow bulleted lists, so before an AGU submission rewrite any kept list as
+prose (search the output for `\begin{itemize}`).
 
 ### Citations
 
@@ -585,7 +589,8 @@ main text, and `main-and-si-SI.pdf` for the SI.
   `\DeclareMathOperator`) are copied into the manuscript preamble, e.g. a red
   `\TODO{}`. Not copied: `\renewcommand`, `\fig`, and definitions that use
   Beamer commands (listed in a `Note:` on stderr)
-- `enumerate`/`itemize` lists are flattened to prose sentences
+- `enumerate`/`itemize` lists are flattened to prose sentences; a list nested
+  inside an item is kept as a list
 - Beamer overlay and layout commands (`\pause`, `\framebreak`, `\only`, `\alert`, `\columns`, etc.) are stripped
 - `\renewcommand\thetable`, `\setcounter{table}`, `\clearpage` passed through verbatim
 - A `%% SI_BEGIN` comment sentinel marks the SI boundary (after the

@@ -145,6 +145,24 @@ Aligned system:
 \end{itemize}
 \end{frame}
 
+% A list inside an item stays a list; the outer list is still flattened.
+\begin{frame}{Nested Lists}
+\begin{enumerate}
+  \item Outer item before the nested list
+  \item The nested choices are:
+    \begin{itemize}
+      \fontsize{8pt}{10pt}\selectfont
+    \item first nested choice;
+
+    \item second nested choice:
+      \begin{enumerate}
+      \item deepest choice.
+      \end{enumerate}
+    \end{itemize}
+  \item Outer item after the nested list
+\end{enumerate}
+\end{frame}
+
 \begin{frame}{Beamer Formatting}
 % block → bold title
 \begin{block}{Block Title}

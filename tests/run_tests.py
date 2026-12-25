@@ -109,6 +109,19 @@ def _check_list_comments(text):
           flags=re.MULTILINE)
 
 
+def _check_nested_lists(text):
+    """The outer list is flattened, a list inside an item is kept whole
+    (2026-12-25, slides-mjo-v9: the outer list was closed at the inner
+    \\end{itemize}, leaving '\\begin{itemize}.' and a stray \\end{enumerate})."""
+    check('nested list: kept as a list between flattened outer items', text,
+          r'^Outer item before the nested list\. The nested choices are:\n\n'
+          r'\\begin\{itemize\}\s*\\item first nested choice;\s*'
+          r'\\item second nested choice:\s*'
+          r'\\begin\{enumerate\}\s*\\item deepest choice\.\s*\\end\{enumerate\}\s*'
+          r'\\end\{itemize\}\n\nOuter item after the nested list\.$',
+          flags=re.MULTILINE)
+
+
 def check_agu(text):
     check('column env tags stripped', text, r'\\(begin|end)\{column\}', present=False)
     check('column env content kept',  text, r'Left column environment content')
@@ -232,6 +245,7 @@ def check_agu(text):
     check('acknowledgments cmd',       text, r'\\acknowledgments')
     check('acks content',              text, r'NSF grant AGS-0000000')
     _check_list_comments(text)
+    _check_nested_lists(text)
     check('bibliography',              text, r'\\bibliography\{refs\}')
     n_bib = len(re.findall(r'\\bibliography\{refs\}', text))
     if n_bib != 1:
@@ -320,6 +334,7 @@ def check_manuscript(text):
     check('acknowledgments cmd',       text, r'^\\acknowledgments', flags=re.MULTILINE)
     check('acks content',              text, r'NSF grant AGS-0000000')
     _check_list_comments(text)
+    _check_nested_lists(text)
     check('COI folded into acks',      text, r'declare no conflicts of interest')
     check('datastatement cmd',         text, r'^\\datastatement', flags=re.MULTILINE)
     check('datastatement content',     text, r'zenodo\.org/record/test')

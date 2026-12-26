@@ -376,9 +376,12 @@ environment with a shared caption:
 \captionof{figure}{(a) Left panel. (b) Right panel. \label{fig:pair}}
 ```
 
-Avoid wrapping `\includegraphics` in explicit `\begin{figure}` inside
-Beamer frames — the converter passes existing figure environments through
-unchanged, which is correct but means your Beamer captions won't migrate.
+An explicit `\begin{figure}` is kept; if it has no caption, a
+`\captionof{figure}` right after it is moved inside.
+
+When a figure and a table share a frame, use `\captionof{figure}` and
+`\captionof{table}` rather than plain `\caption`: the type decides which float
+gets the caption and its `\label`.
 
 ### Tables
 
@@ -415,7 +418,8 @@ Write items as complete, self-contained sentences for the best result:
 A list nested inside an item is kept as a list; only the outer list becomes
 prose, and the item after the nested list starts a new paragraph. AGU does not
 allow bulleted lists, so before an AGU submission rewrite any kept list as
-prose (search the output for `\begin{itemize}`).
+prose (search the output for `\begin{itemize}`). Kept lists use the journal's
+default labels: a Beamer label style such as `\begin{enumerate}[(a)]` is dropped.
 
 ### Citations
 
@@ -501,6 +505,7 @@ The following are removed silently — no action needed in the source:
 - `\usetheme`, `\usecolortheme`, `\setbeamercolor`, `\setbeamerfont`, etc.
 - `\pause`; `\only<>{}`, `\visible<>{}`, `\uncover<>{}`, `\onslide<>{}`
   (braced form only — see *Not handled* below)
+- `\item<2->` overlay specs, and list options such as `[<+->]` or `[(a)]`
 - `\alert{x}` → `x`; `\structure{x}` → `x`; `\textcolor{c}{x}` → `x`
 - `\columns`, `\column{...}`, `\begin{minipage}{...}` (content kept)
 - `\begin{block}{Title}` → `\textbf{Title}` (content kept)
@@ -516,8 +521,8 @@ The following are removed silently — no action needed in the source:
 These pass through into the manuscript as literal text — avoid them in the
 deck, or clean them up in the output:
 
-- Overlay specs on anything other than the braced commands above:
-  `\item<2->` leaves `<2->` in the prose, `\textbf<2>{x}` stays as is.
+- Overlay specs on anything other than the commands above:
+  `\textbf<2>{x}` stays as is.
 - The bare switch form `\onslide<3->` (no braces) is left in place.
 - `\inst{1,2}` multi-affiliation markers (see *Metadata*).
 

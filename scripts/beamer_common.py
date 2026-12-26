@@ -450,8 +450,8 @@ def transform_content(content, figure_opts=None):
     return content
 
 
-# A \caption (not \captionof/\captionsetup) anywhere in a float's text.
-_HAS_CAPTION_RE = re.compile(r'\\caption(?![a-zA-Z])')
+# A \caption or \captionof (not \captionsetup) anywhere in a float's text.
+_HAS_CAPTION_RE = re.compile(r'\\caption(?:of)?(?![a-zA-Z])')
 # Whitespace and whole-line % comments between a float and a caption after it.
 _GAP_RE = re.compile(r'(?:\s|%[^\n]*\n)*')
 
@@ -461,6 +461,94 @@ def _caption_lines(caption_cmd, caption_tcignore):
     if caption_tcignore:
         return '%TC:ignore\n  ' + caption_cmd + '\n%TC:endignore\n'
     return '  ' + caption_cmd + '\n'
+
+
+def _pop_labels(body):
+    r"""
+    Remove each \label{} at brace depth 0 from a float body.
+    Returns (body, labels).
+    """
+    labels = []
+    pos = 0
+    while True:
+        m = re.compile(r'\s*(\\label\s*\{[^{}]*\})').search(body, pos)
+        if not m:
+            return body, labels
+        head = re.sub(r'\\.', '', body[:m.start()], flags=re.DOTALL)
+        if head.count('{') == head.count('}'):
+            labels.append(m.group(1))
+            body = body[:m.start()] + body[m.end():]
+            pos = m.start()
+        else:
+            pos = m.end()
+
+
+def _tabular_follows(text, i):
+    r"""True if the next thing at text[i:] is a (\resizebox-ed) tabular."""
+    i += re.match(r'\s*', text[i:]).end()
+    if _RESIZEBOX_RE.match(text, i):
+        parsed = _parse_resizebox(text, i)
+        return bool(parsed and _TABULAR_BEGIN_RE.match(parsed[0].strip()))
+    return bool(_TABULAR_BEGIN_RE.match(text, i))
+
+
+def _parse_figure_caption(text, i):
+    r"""
+    _parse_caption for the \caption or \captionof{type} at text[i:], or None
+    if there is none or it belongs to a table: an untyped \caption with a
+    tabular right after it, or a \captionof{table} with a tabular anywhere
+    after it.  (With no tabular, it captions an image of a table.)
+    """
+    typed = re.compile(r'\\captionof\s*\{(\w+)\*?\}\s*').match(text, i)
+    if not typed:
+        parsed = _parse_caption(text, i)
+        return None if parsed and _tabular_follows(text, parsed[2]) else parsed
+    prefix = r'\caption'
+    parsed = _parse_caption(prefix + text[typed.end():], 0)
+    if not parsed:
+        return None
+    content, label_cmd, end = parsed
+    end += typed.end() - len(prefix)
+    if typed.group(1) == 'table' and _TABULAR_BEGIN_RE.search(text, end):
+        return None
+    return content, label_cmd, end
+
+
+def _move_captions_into_figures(text, caption_tcignore=False):
+    r"""
+    Move a caption (+ \label) that directly follows a captionless
+    \begin{figure}...\end{figure} into that float.  Decks put the float in one
+    minipage and \captionof in the next; once the minipage tags are stripped
+    the caption would land after \end{figure} ("\caption outside float").
+
+    Must run before _convert_captionof drops the caption type, which
+    _parse_figure_caption uses to leave table captions alone.  Labels already in the float are
+    moved after the caption, since \label must follow \caption to give the
+    figure number.  The rebuilt float is set off by blank lines so that
+    _join_paragraph_lines cannot join text onto its %TC lines.
+    """
+    result = []
+    pos = 0
+    for m in re.finditer(r'\\begin\{figure\}.*?\\end\{figure\}', text, re.DOTALL):
+        if _HAS_CAPTION_RE.search(m.group(0)):
+            continue
+        cap_start = _GAP_RE.match(text, m.end()).end()
+        parsed = _parse_figure_caption(text, cap_start)
+        if not parsed:
+            continue
+        cap_content, label_cmd, end = parsed
+        body, labels = _pop_labels(m.group(0)[:-len(r'\end{figure}')])
+        if label_cmd:
+            labels.append(label_cmd)
+        result.append(text[pos:m.start()])
+        result.append('\n\n' + body.rstrip() + '\n'
+                      + _caption_lines(r'\caption{' + cap_content + '}',
+                                       caption_tcignore)
+                      + ''.join('  ' + lab + '\n' for lab in labels)
+                      + '\\end{figure}\n\n')
+        pos = end
+    result.append(text[pos:])
+    return ''.join(result)
 
 
 def _restructure_figures(content, placement='h', centering=True,
@@ -483,12 +571,10 @@ def _restructure_figures(content, placement='h', centering=True,
       %TC:ignore / %TC:endignore markers so texcount excludes it (AMS rules
       exclude captions from the word count; AGU counts them, so this defaults off)
     """
-    # Convert any remaining \captionof{type}{...} -> \caption{...}
-    content = _convert_captionof(content)
+    text = _move_captions_into_figures(content, caption_tcignore)
 
     result = []
     pos = 0
-    text = content
     n = len(text)
 
     inc_re = re.compile(r'\\includegraphics(\[[^\]]*\])?\{([^}]+)\}')
@@ -505,28 +591,13 @@ def _restructure_figures(content, placement='h', centering=True,
             break
 
         # If an existing \begin{figure} comes first, pass it through unchanged
-        # -- except that a captionless float directly followed by a \caption
-        # (+ \label) takes that caption inside.  Decks put the float in one
-        # minipage and \captionof in the next; once the minipage tags are
-        # stripped the caption would land after \end{figure} ("\caption
-        # outside float").
+        # (_move_captions_into_figures has already completed captionless ones)
         if fig_begin != -1 and fig_begin < inc_m.start():
             result.append(text[pos:fig_begin])
             fig_end_m = fig_end_re.search(text, fig_begin)
             if fig_end_m:
                 fig_text = text[fig_begin:fig_end_m.end()]
                 pos = fig_end_m.end()
-                if not _HAS_CAPTION_RE.search(fig_text):
-                    gap = _GAP_RE.match(text, pos)
-                    parsed_cap = _parse_caption(text, gap.end())
-                    if parsed_cap:
-                        cap_content, label_cmd, pos = parsed_cap
-                        lines = _caption_lines(r'\caption{' + cap_content + '}',
-                                               caption_tcignore)
-                        if label_cmd:
-                            lines += '  ' + label_cmd + '\n'
-                        body = fig_text[:fig_end_m.start() - fig_begin].rstrip()
-                        fig_text = body + '\n' + lines + '\\end{figure}\n'
                 result.append(fig_text)
             else:
                 result.append(text[fig_begin:])
@@ -554,20 +625,20 @@ def _restructure_figures(content, placement='h', centering=True,
                 break
 
         # Look for \caption{...} (with optional [short]) and optional \label{}
-        # (\captionof was already converted above)
+        # or \captionof{type}{...}, unless it belongs to a table
         caption_cmd = ''
         label_cmd = ''
         new_cur = cur
 
         ws_m = re.match(r'\s*', text[cur:])
-        parsed_cap = _parse_caption(text, cur + (ws_m.end() if ws_m else 0))
+        parsed_cap = _parse_figure_caption(text, cur + (ws_m.end() if ws_m else 0))
         if parsed_cap:
             cap_content, label_cmd, new_cur = parsed_cap
             caption_cmd = r'\caption{' + cap_content + '}'
 
         # Build the figure environment
         placement_str = f'[{placement}]' if placement else ''
-        fig = f'\n\\begin{{figure}}{placement_str}\n'
+        fig = f'\n\n\\begin{{figure}}{placement_str}\n'
         if centering:
             fig += '  \\centering\n'
         for g in graphics:
@@ -582,7 +653,8 @@ def _restructure_figures(content, placement='h', centering=True,
         result.append(fig)
         pos = new_cur if (caption_cmd or label_cmd) else cur
 
-    return ''.join(result)
+    # Convert any remaining \captionof{type}{...} -> \caption{...}
+    return _convert_captionof(''.join(result))
 
 
 _TABULAR_BEGIN_RE = re.compile(r'\\begin\{(tabular\*?|tabularx)\}')
@@ -619,7 +691,7 @@ def _emit_table_float(body, caption_content, label_cmd, placement, centering,
                       caption_tcignore):
     r"""Build a table float: caption above body (journal convention)."""
     placement_str = f'[{placement}]' if placement else ''
-    tbl = f'\n\\begin{{table}}{placement_str}\n'
+    tbl = f'\n\n\\begin{{table}}{placement_str}\n'
     if centering:
         tbl += '  \\centering\n'
     if caption_content is not None:
@@ -882,7 +954,19 @@ def _item_needs_period(item):
 _LIST_TOKEN_RE = re.compile(
     r'\\(?:(begin|end)\{(enumerate|itemize|description)\}|item\b)'
 )
-_LIST_END_RE = re.compile(r'\\end\{(?:enumerate|itemize|description)\}$')
+# Text ending in a list or float, whatever closes after it (\end{center},
+# \end{block}, the '}' of a {\small ...} group).
+_LIST_END_RE = re.compile(
+    r'\\end\{(?:enumerate|itemize|description|figure\*?|table\*?)\}'
+    r'(?:\s|\}|\\end\{[A-Za-z]+\*?\})*$'
+)
+# Beamer-only list syntax: \begin{itemize}[<+->], \begin{enumerate}[(a)],
+# \item<2-| alert@3>.
+_LIST_OPTION_RE = re.compile(
+    r'(\\begin\{(?:enumerate|itemize|description)\})'
+    r'\s*\[(?:[^\[\]{}]|\{[^{}]*\})*\]'
+)
+_ITEM_OVERLAY_RE = re.compile(r'(\\item)[ \t]*<[\w+\-.,:|@() ]*>')
 
 
 def _split_list_items(content, start):
@@ -925,7 +1009,10 @@ def _flatten_lists(content):
     Convert top-level enumerate and itemize environments to prose paragraphs.
     Each \\item becomes a sentence (appending '.' if needed).  A list nested
     inside an item is kept as a list; the text after it starts a new paragraph.
+    Beamer-only list options and \\item overlay specs are dropped throughout.
     """
+    content = _LIST_OPTION_RE.sub(r'\1', content)
+    content = _ITEM_OVERLAY_RE.sub(r'\1', content)
     result = []
     pos = 0
     begin_pat = re.compile(r'\\begin\{(?:enumerate|itemize)\}')

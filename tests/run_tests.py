@@ -657,6 +657,100 @@ Text.
 """
 
 
+def check_caption_move_unit():
+    r"""A caption after a captionless float moves in safely (review 2026-12-25)."""
+    sys.path.insert(0, str(SCRIPTS_DIR))
+    import beamer_common as bc
+
+    def conv(src, tcignore=True):
+        return bc.transform_content(src, {'caption_tcignore': tcignore})
+
+    fig = '\\begin{figure}\n\\includegraphics{a.pdf}\n\\end{figure}\n'
+    cap = '\\captionof{figure}{Cap}\\label{fig:a}\n'
+    float_re = (r'^\\begin\{figure\}\n\\includegraphics\{a\.pdf\}\n%TC:ignore\n'
+                r'\s*\\caption\{Cap\}\n%TC:endignore\n\s*\\label\{fig:a\}\n\\end\{figure\}$')
+
+    # Text directly above the float: must not be joined onto the %TC lines
+    check('caption move: text directly above float', conv('Intro text.\n' + fig + cap + 'After.'),
+          float_re, flags=re.MULTILINE)
+    check('caption move: float inside an item',
+          conv('\\begin{itemize}\n\\item Text\n' + fig + cap + '\\end{itemize}'),
+          float_re, flags=re.MULTILINE)
+    check('bare graphic + caption on a text line: %TC flush-left',
+          conv('Intro text. \\includegraphics{a.pdf}\\captionof{figure}{Cap}'),
+          r'^%TC:ignore\n\s*\\caption\{Cap\}\n%TC:endignore$', flags=re.MULTILINE)
+
+    # A table caption beside the float belongs to the table
+    tab = '\\begin{tabular}{c}x\\end{tabular}\n'
+    for name, c, t in [
+            ('captionof{table}', '\\captionof{table}{Tcap}\\label{tab:x}\n', tab),
+            ('plain caption', '\\caption{Tcap}\\label{tab:x}\n', tab),
+            ('resizebox', '\\caption{Tcap}\\label{tab:x}\n',
+             '\\resizebox{\\linewidth}{!}{' + tab.strip() + '}\n')]:
+        out = conv(fig + c + t)
+        check(f'table caption stays with table ({name})', out,
+              r'\\begin\{table\}(?:(?!\\end\{table\}).)*\\caption\{Tcap\}'
+              r'(?:(?!\\end\{table\}).)*\\label\{tab:x\}', flags=re.DOTALL)
+        check(f'table caption not in figure ({name})', out,
+              r'\\begin\{figure\}(?:(?!\\end\{figure\}).)*Tcap', present=False, flags=re.DOTALL)
+    # Same rule for a bare \includegraphics
+    bare = '\\includegraphics{a.pdf}\n'
+    for name, c in [('captionof{table}', '\\captionof{table}{Tcap}\\label{tab:x}\n'),
+                    ('plain caption', '\\caption{Tcap}\\label{tab:x}\n')]:
+        out = conv(bare + c + tab)
+        check(f'bare graphic: table caption stays with table ({name})', out,
+              r'\\begin\{table\}(?:(?!\\end\{table\}).)*\\caption\{Tcap\}'
+              r'(?:(?!\\end\{table\}).)*\\label\{tab:x\}', flags=re.DOTALL)
+        check(f'bare graphic: table caption not in figure ({name})', out,
+              r'\\begin\{figure\}(?:(?!\\end\{figure\}).)*Tcap', present=False, flags=re.DOTALL)
+    check('bare graphic: captionof{figure} before tabular goes to figure', conv(bare + cap + tab),
+          r'\\caption\{Cap\}\n%TC:endignore\n\s*\\label\{fig:a\}\n\\end\{figure\}')
+    # An image of a table (no tabular in the frame) keeps its \captionof{table}
+    for name, g in [('float', fig), ('bare', bare)]:
+        check(f'image of a table keeps its caption ({name})',
+              conv(g + '\\captionof{table}{Tcap}\\label{tab:x}\n'),
+              r'\\caption\{Tcap\}\n%TC:endignore\n\s*\\label\{tab:x\}\n\\end\{figure\}')
+    # ... but a \captionof{figure} is the figure's even with a tabular after it
+    check('captionof{figure} before tabular goes to figure', conv(fig + cap + tab),
+          float_re, flags=re.MULTILINE)
+
+    # A label already in the float must follow the moved caption
+    out = conv('\\begin{figure}\n\\includegraphics{a.pdf}\n\\label{fig:a}\n\\end{figure}\n'
+               '\\captionof{figure}{Cap}')
+    check('label in float moved after caption', out, float_re, flags=re.MULTILINE)
+    check('label in float not duplicated', out, r'\\label.*\\label', present=False, flags=re.DOTALL)
+
+    # An already captioned float is untouched
+    done = '\\begin{figure}\n\\includegraphics{a.pdf}\n\\captionof{figure}{In}\n\\end{figure}'
+    check('captioned float does not take a second caption', conv(done + '\n' + cap),
+          r'\\caption\{In\}\n\\end\{figure\}')
+
+
+def check_nested_list_markup_unit():
+    r"""Beamer list syntax and wrapped nested lists (review 2026-12-25)."""
+    sys.path.insert(0, str(SCRIPTS_DIR))
+    import beamer_common as bc
+
+    out = bc.transform_content(
+        '\\begin{itemize}[<+->]\n\\item<1-> Outer:\n'
+        '\\begin{enumerate}[(a)]\n\\item<2-| alert@3> x\n\\item<3->[L] y $a<b$\n\\end{enumerate}\n'
+        '\\item last\n\\end{itemize}')
+    check('list overlay specs / Beamer options stripped', out,
+          r'\AOuter:\n\n\\begin\{enumerate\}\n\\item x\n\\item\[L\] y \$a<b\$\n'
+          r'\\end\{enumerate\}\n\nlast\.\Z')
+
+    nested = '\\begin{itemize}\\item x\\end{itemize}'
+    for name, body in [('block', '\\begin{block}{T}' + nested + '\\end{block}'),
+                       ('center', '\\begin{center}\n' + nested + '\n\\end{center}'),
+                       ('group', '{\\small ' + nested + '}')]:
+        out = bc.transform_content(
+            '\\begin{itemize}\\item a ' + body + ' \\item c\\end{itemize}')
+        check(f'wrapped nested list ({name}): no stray period', out,
+              r'(?:^|\})\s*\.', present=False, flags=re.MULTILINE)
+        check(f'wrapped nested list ({name}): next item is a paragraph', out,
+              r'\n\nc\.\Z')
+
+
 def check_noinst_fallback_unit():
     r"""\author{} without \inst{} markup: all authors share the single
     \institute{} text; the placeholder is used only when \institute{} is
@@ -1329,6 +1423,8 @@ def main():
         ('extract_main inline tables (unit)', check_inline_table_inputs_unit),
         ('extract_main figure rewrite (unit)', check_figure_rewrite_unit),
         ('restructure_figures passthrough (unit)', check_restructure_figures_passthrough_unit),
+        ('caption moved into float (unit)', check_caption_move_unit),
+        ('nested list markup (unit)', check_nested_list_markup_unit),
         ('no-inst affiliation fallback (unit)', check_noinst_fallback_unit),
         ('default math packages (unit)', check_default_packages_unit),
         ('no-SI conversion + --no-si (e2e)', check_no_si_paths),

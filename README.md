@@ -255,12 +255,9 @@ whole `\institute{}` text as a single shared affiliation:
   \inst{2} Institute B, City, State}
 ```
 
-**Give each author exactly one `\inst{N}`.** Multi-affiliation markers
-(`\inst{1,2}`) are not supported, and they do more than lose the second
-affiliation: the comma is read as an author separator, so
-`John Doe\inst{1,2}` becomes two garbled "authors" (`John Doe\inst{1` and
-`2}`). List the primary affiliation in the deck and add the second one to
-the converted manuscript by hand.
+An author with several affiliations takes a comma list: `John Doe\inst{1,2}`
+becomes `\affil{1,2}` (AGU) or `\aff{a,b}` (AMS). Every number needs its own
+`\inst{N}` entry in `\institute{}`; a missing one gets placeholder text.
 
 ### Abstract frame
 
@@ -524,7 +521,6 @@ deck, or clean them up in the output:
 - Overlay specs on anything other than the commands above:
   `\textbf<2>{x}` stays as is.
 - The bare switch form `\onslide<3->` (no braces) is left in place.
-- `\inst{1,2}` multi-affiliation markers (see *Metadata*).
 
 ---
 

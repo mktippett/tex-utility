@@ -130,7 +130,8 @@ def check_agu(text):
     check('journal name',              text, r'\\journalname\{Geophysical Research Letters\}')
     check('author One affil 1',        text, r'Author One\\affil\{1\}')
     check('author Two affil 2',        text, r'Author Two\\affil\{2\}')
-    check('author Three affil 1',      text, r'Author Three\\affil\{1\}')
+    check('author Three affil 1,2',    text, r'Author Three\\affil\{1,2\}')
+    check('SI header author Three',    text, r'Author Three\$\^\{1,2\}\$')
     check('affiliation 1 text',        text, r'\\affiliation\{1\}\{Department of Atmospheric Science')
     check('affiliation 2 text',        text, r'\\affiliation\{2\}\{Institute of Oceanography')
     check('corresponding author name', text, r'\\correspondingauthor\{Author One\}')
@@ -301,7 +302,7 @@ def check_manuscript(text):
     check('AMS docclass',              text, r'\\documentclass\{ametsocV6\.1\}')
     check('author One aff a',          text, r'Author One,\\aff\{a\}')
     check('author Two aff b',          text, r'Author Two,\\aff\{b\}')
-    check('author Three aff a',        text, r'and Author Three\\aff\{a\}')
+    check('author Three aff a,b',      text, r'and Author Three\\aff\{a,b\}')
     check('affiliation aff{a} text',   text, r'\\aff\{a\}\{Department of Atmospheric Science')
     check('affiliation aff{b} text',   text, r'\\aff\{b\}\{Institute of Oceanography')
     check('corresponding author',      text, r'\\correspondingauthor\{')
@@ -445,7 +446,7 @@ def check_manuscript(text):
     check('SI titlepage heading',      text, r'Supplemental material for:')
     check('SI titlepage title',        text, r'Full Test Title for Conversion Scripts')
     check('SI titlepage authors',      text,
-          r'Author One\\aff\{a\}, Author Two\\aff\{b\}, and Author Three\\aff\{a\}')
+          r'Author One\\aff\{a\}, Author Two\\aff\{b\}, and Author Three\\aff\{a,b\}')
     check('SI titlepage nested-brace aff', text,
           r"\\aff\{b\}Institute of Oceanography, Second Universit\{\\'e\}, Seattle")
     check('SI titlepage corr author',  text, r'Corresponding author\}: Author One, author@university\.edu')
@@ -749,6 +750,35 @@ def check_nested_list_markup_unit():
               r'(?:^|\})\s*\.', present=False, flags=re.MULTILINE)
         check(f'wrapped nested list ({name}): next item is a paragraph', out,
               r'\n\nc\.\Z')
+
+
+def check_multi_inst_unit():
+    r"""\inst{3,4}: the comma is not an author separator, and every
+    affiliation is kept, for each author-list style."""
+    sys.path.insert(0, str(SCRIPTS_DIR))
+    from beamer_to_ams import _parse_authors_affiliations
+    from beamer_to_agu import _parse_authors_affiliations_agu
+
+    institutes = (r'\institute{\inst{1} Aff One \and \inst{3} Aff Three '
+                  r'\and \inst{4} Aff Four}')
+    for style, byline in [
+            ('and', r'A One\inst{1} and B Two\inst{3,4} and C Three\inst{4, 1}'),
+            ('comma', r'A One\inst{1}, B Two\inst{3, 4}, and C Three\inst{4,1}'),
+            ('Beamer and', r'A One\inst{1} \and B Two\inst{3,4} \and C Three\inst{4,1}'),
+            ('repeated inst', r'A One\inst{1}, B Two\inst{3}\inst{4}, C Three\inst{4}\inst{1}')]:
+        src = '\\author{' + byline + '}\n' + institutes
+        # AMS letters are assigned by first appearance and listed in order
+        authors, aff_block = _parse_authors_affiliations(src)
+        if authors != [('A One', 'a'), ('B Two', 'b,c'), ('C Three', 'a,c')]:
+            _failures.append(f'  FAIL  multi-inst AMS ({style}): got {authors}')
+        check(f'multi-inst AMS affiliations ({style})', aff_block,
+              r'\\aff\{a\}\{Aff One\}\\\\\s*\\aff\{b\}\{Aff Three\}\\\\\s*\\aff\{c\}\{Aff Four\}')
+        block, lines, _ = _parse_authors_affiliations_agu(src)
+        if block != r'\authors{A One\affil{1}, B Two\affil{3,4}, and C Three\affil{4,1}}':
+            _failures.append(f'  FAIL  multi-inst AGU ({style}): got {block}')
+        if lines != [r'\affiliation{1}{Aff One}', r'\affiliation{3}{Aff Three}',
+                     r'\affiliation{4}{Aff Four}']:
+            _failures.append(f'  FAIL  multi-inst AGU affiliations ({style}): got {lines}')
 
 
 def check_noinst_fallback_unit():
@@ -1426,6 +1456,7 @@ def main():
         ('caption moved into float (unit)', check_caption_move_unit),
         ('nested list markup (unit)', check_nested_list_markup_unit),
         ('no-inst affiliation fallback (unit)', check_noinst_fallback_unit),
+        ('multi-affiliation inst{1,2} (unit)', check_multi_inst_unit),
         ('default math packages (unit)', check_default_packages_unit),
         ('no-SI conversion + --no-si (e2e)', check_no_si_paths),
         ('single appendix + --no-si (e2e)', check_appendix_paths),

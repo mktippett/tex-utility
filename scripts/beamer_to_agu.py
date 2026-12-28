@@ -54,7 +54,7 @@ def _parse_authors_affiliations_agu(src):
     Parse beamer \\author{} and \\institute{} into AGU-ready structures.
 
     AGU uses numeric \\affil{N} (not letter-based like AMS), so \\inst{N}
-    numbers map directly.
+    numbers map directly (\\inst{1,2} -> \\affil{1,2}).
 
     Returns:
       authors_block      : \\authors{...} string
@@ -68,12 +68,12 @@ def _parse_authors_affiliations_agu(src):
         # (Beamer semantics). Placeholder only when \institute{} is absent too.
         inst_nums = [1]
         inst_map.setdefault(1, 'Department, Institution, City, Country')
-        parsed = [(name, 1) for name, _ in parsed]
+        parsed = [(name, [1]) for name, _ in parsed]
 
     author_parts = []
-    for name, num in parsed:
-        n = num if num is not None else inst_nums[0]
-        author_parts.append(name + r'\affil{' + str(n) + '}')
+    for name, nums in parsed:
+        marker = ','.join(str(n) for n in nums or inst_nums[:1])
+        author_parts.append(name + r'\affil{' + marker + '}')
 
     if len(author_parts) == 1:
         authors_block = r'\authors{' + author_parts[0] + '}'
@@ -267,8 +267,8 @@ def _build_si_header(title, authors_block, affiliation_lines):
     The Contents checklist is left as a placeholder; _fill_si_checklist()
     fills it once the SI body has been assembled.
     """
-    # \affil{N} -> $^N$ for SI-style inline superscripts
-    si_authors = re.sub(r'\\affil\{(\d+)\}', lambda m: '$^' + m.group(1) + '$', authors_block)
+    # \affil{N} -> $^{N}$ for SI-style inline superscripts
+    si_authors = re.sub(r'\\affil\{([\d,]+)\}', lambda m: '$^{' + m.group(1) + '}$', authors_block)
 
     aff_items = []
     for line in affiliation_lines:

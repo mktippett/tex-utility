@@ -50,7 +50,8 @@ def _parse_authors_affiliations(src):
     Parse beamer \\author{} and \\institute{} into AMS-ready structures.
 
     Returns:
-      authors  : [(name_str, aff_letter), ...]   first author is corresponding
+      authors  : [(name_str, aff_letters), ...]  first author is corresponding;
+                 aff_letters is 'a', or 'a,b' for several affiliations
       aff_block: the full \\affiliation{...} string
     """
     aff_letters = 'abcdefghijklmnopqrstuvwxyz'
@@ -61,11 +62,11 @@ def _parse_authors_affiliations(src):
         # (Beamer semantics). Placeholder only when \institute{} is absent too.
         inst_nums = [1]
         inst_map.setdefault(1, 'Department, Institution, City, State')
-        parsed = [(name, 1) for name, _ in parsed]
+        parsed = [(name, [1]) for name, _ in parsed]
 
     inst_to_aff = {num: aff_letters[i] for i, num in enumerate(inst_nums)}
-    authors = [(name, inst_to_aff.get(num, aff_letters[0]))
-               for name, num in parsed]
+    authors = [(name, ','.join(sorted(inst_to_aff[n] for n in nums)) or aff_letters[0])
+               for name, nums in parsed]
 
     entries = []
     for num in inst_nums:
@@ -85,15 +86,15 @@ def _build_si_titlepage(title, authors, aff_block, email):
     for the SI. Analogous to beamer_to_agu.py's _build_si_header(), but styled
     after the AMS title page rather than AGU's SI header.
 
-    authors  : [(name_str, aff_letter), ...] from _parse_authors_affiliations;
+    authors  : [(name_str, aff_letters), ...] from _parse_authors_affiliations;
                first author is corresponding.
     aff_block: the \affiliation{ \aff{a}{...}\\ \aff{b}{...} } string from
                _parse_authors_affiliations.
     """
     last = len(authors) - 1
     author_parts = []
-    for idx, (name, letter) in enumerate(authors):
-        part = name + r'\aff{' + letter + '}'
+    for idx, (name, letters) in enumerate(authors):
+        part = name + r'\aff{' + letters + '}'
         if idx != last:
             part += ','
         if idx == last and last > 0:

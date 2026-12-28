@@ -36,7 +36,11 @@ _BEAMER_SETUP_RE = re.compile(
 # comma-separated English list ("A, B, and C"), and a bare-'and' list with
 # no commas ("A and B and C"). Alternatives are ordered so a comma (with or
 # without a following "and") is preferred over the bare-'and' fallback.
+# Apply through _split_authors, which ignores separators inside braces.
 _AUTHOR_SEP_RE = re.compile(r'\s*\\and\b\s*|\s*,\s*and\s+|\s*,\s*|\s+and\s+')
+
+# Affiliation marker: \inst{1} or \inst{1,2}
+_INST_RE = re.compile(r'\\inst\{\s*(\d+(?:\s*,\s*\d+)*)\s*\}')
 
 # Brace-balanced section-title body (up to two nesting levels), so titles like
 # \subsection{BSS$_\text{c}$} are not truncated at the first '}'.
@@ -1206,30 +1210,44 @@ def _extract_bib_style(src):
     return m.group(1) if m else None
 
 
+def _split_authors(author_raw):
+    """Split an \\author{} argument on _AUTHOR_SEP_RE at brace depth 0 only,
+    so the comma in \\inst{1,2} does not start a new author."""
+    parts, start = [], 0
+    for m in _AUTHOR_SEP_RE.finditer(author_raw):
+        before = re.sub(r'\\[{}]', '', author_raw[:m.start()])
+        if before.count('{') > before.count('}'):
+            continue
+        parts.append(author_raw[start:m.start()])
+        start = m.end()
+    parts.append(author_raw[start:])
+    return [p.strip() for p in parts if p.strip()]
+
+
 def _parse_inst_blocks(src):
     """Parse \\author{} and \\institute{} from Beamer source.
 
     Returns (parsed, inst_map, inst_nums):
-      parsed:    [(clean_name, inst_num_or_None), ...]
+      parsed:    [(clean_name, [inst_num, ...]), ...]; the list is empty
+                 for an author without \\inst and has several entries for
+                 \\inst{1,2} (or \\inst{1}\\inst{2})
       inst_map:  {inst_num: affiliation_text}
       inst_nums: ordered list of inst numbers referenced by authors
                  (empty when no \\inst markup is present)
     The caller handles the no-\\inst fallback (default text differs by format).
-    parsed is never empty: a missing \\author{} yields [('First Last', None)].
+    parsed is never empty: a missing \\author{} yields [('First Last', [])].
     """
     author_raw = _extract_preamble_arg(src, 'author') or ''
-    raw_authors = [a.strip() for a in _AUTHOR_SEP_RE.split(author_raw) if a.strip()]
     parsed = []
-    for entry in raw_authors:
-        inst_m = re.search(r'\\inst\{(\d+)\}', entry)
-        if inst_m:
-            parsed.append((entry[:inst_m.start()].strip(), int(inst_m.group(1))))
-        else:
-            parsed.append((entry.strip(), None))
+    for entry in _split_authors(author_raw):
+        markers = list(_INST_RE.finditer(entry))
+        name = entry[:markers[0].start()].strip() if markers else entry
+        nums = [int(n) for m in markers for n in m.group(1).split(',')]
+        parsed.append((name, nums))
     if not parsed:
         # No \author{} (or an empty one): placeholder, like the affiliation
         # placeholder callers emit when \institute{} is absent.
-        parsed = [('First Last', None)]
+        parsed = [('First Last', [])]
 
     institute_raw = _extract_preamble_arg(src, 'institute') or ''
     institute_raw = re.sub(r'(?<!\\)%[^\n]*', '', institute_raw)
@@ -1247,10 +1265,11 @@ def _parse_inst_blocks(src):
 
     inst_nums = []
     seen = set()
-    for _, num in parsed:
-        if num is not None and num not in seen:
-            inst_nums.append(num)
-            seen.add(num)
+    for _, nums in parsed:
+        for num in nums:
+            if num not in seen:
+                inst_nums.append(num)
+                seen.add(num)
 
     return parsed, inst_map, inst_nums
 

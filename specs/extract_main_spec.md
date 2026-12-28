@@ -104,7 +104,7 @@ bibliography/`\clearpage` (AMS: appended to the injected `bib_lines` block;
 AGU: prepended to `_build_si_header`'s block, itself placed after
 `bib_line`), the bibliography is retained in `main.tex`.
 
-Both converters wrap the endmatter+bibliography+SI in a single
+Both converters wrap the bibliography+SI in a single
 `%TC:ignore` ... `%TC:endignore` pair, with the `%% SI_BEGIN` sentinel placed
 *inside* this region (after `%TC:ignore`, before `%TC:endignore`). Truncating
 at the sentinel therefore removes the `%TC:endignore` that closes this
@@ -472,3 +472,4 @@ not touched.
 | 2026-11-08 | New `inline_table_inputs` (§4.6c), GitHub issue #1: the converters now keep `\input{file}` inside table floats, and `main.tex` compiles in `outdir` where those files don't exist, so the contents are frozen into `main.tex` at submission. Unit test `check_inline_table_inputs_unit`. Verified on a scratch deck, AGU (pdflatex) and AMS (xelatex): 2 tables inlined, no `\input` left, test compile clean with `TEXINPUTS` unset | Yes |
 | 2026-11-14 | New TODO gate (§4.2b): `find_todos`, `--allow-todo`. Companion to the converters now carrying user macros (incl. `\TODO`) into the manuscript preamble. Test `check_todo_gate` (e2e): 2 live uses at lines 4 and 6 reported, commented and SI uses ignored, nothing written; `--allow-todo` warns and writes `main.tex`. Real paper: `slides-clim-v1` AMS conversion → `FAIL: 3 \TODO{} remain ... (input line(s) 326, 339, 343)` | Yes |
 | 2026-12-02 | Given `enso-global-temperature-r1.pdf 18` (a `split_pdf.py` command line), the script died with `UnicodeDecodeError: ... byte 0xd0 in position 10` (the PDF's binary header comment). `main()` now refuses a non-`.tex` input with a one-line verdict, naming `split_pdf.py` for a `.pdf` (§5). Test `check_non_tex_input` (e2e) was confirmed to fail on the old code (traceback). Re-run on the real paper: one-line FAIL, exit 1 | Yes |
+| 2026-12-28 | Text only (§4.2 and a code comment): the `%TC:ignore` region cut at the SI holds bibliography+SI, not the acknowledgments. No behavior change; AGU output with the new markers verified balanced after extraction | Yes |

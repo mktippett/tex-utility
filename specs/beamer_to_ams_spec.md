@@ -79,7 +79,7 @@ tested and has no effect on `-sum`):
   otherwise empty because every main-text caption — generated or verbatim passthrough — is `%TC:ignore`-wrapped
   and SI is ignored. The intended command is
   `texcount -sum=1,1,0,0,0,1,1` (default `-sum` weights with counter 3
-  zeroed; user alias `tc`): Sum = body count under AMS's limit, "Words
+  zeroed; user alias `tc_ams`, named `tc` until 2026-12-28): Sum = body count under AMS's limit, "Words
   outside text" = abstract count. Plain `-sum` now **includes** the
   abstract — a deliberate trade for getting the abstract count from one
   run. `-sum=1,1` is not equivalent: unspecified weights become 0, dropping

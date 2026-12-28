@@ -106,8 +106,8 @@ _SECTION_PATTERNS = [
 # SI sections use.
 _THEFIGURE_RE = re.compile(r'\\renewcommand\\thefigure\{S\\arabic\{figure\}\}')
 
-# texcount word-count markers. Both converters wrap the endmatter+bibliography
-# +SI block in a single %TC:ignore (before the endmatter) / %TC:endignore
+# texcount word-count markers. Both converters wrap the bibliography+SI block
+# in a single %TC:ignore (before the bibliography) / %TC:endignore
 # (after the SI, just before \end{document}) pair -- so truncating at the SI
 # boundary keeps the %TC:ignore but drops its %TC:endignore.
 _TC_IGNORE_RE = re.compile(r'^[ \t]*%TC:ignore[ \t]*$', re.MULTILINE)

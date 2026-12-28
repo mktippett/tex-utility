@@ -56,8 +56,9 @@ figure.
 `%TC:ignore` / `%TC:endignore` markers are inserted for `texcount` compatibility:
 - Title block (title → key points): ignored
 - Plain Language Summary: ignored
-- Endmatter through SI header (Open Research → SI header): ignored
-- Abstract and body: **counted**
+- Open Research and Conflict of Interest: ignored
+- Bibliography and SI: ignored
+- Abstract, body, captions, appendix, acknowledgments: **counted** (§4.10)
 
 ---
 
@@ -287,23 +288,40 @@ pads with `_KP_DEFAULTS`.
 
 ### 4.10 Word-count markers (`%TC:ignore` / `%TC:endignore`)
 
-AGU counts words in the abstract and body only; title metadata, key points, PLS,
-and endmatter are excluded. `texcount` directive comments implement this:
+Rule (<https://www.agu.org/publications/authors/journals/publication-fees>, read
+2026-12-28): PU = words/500 + figures + tables. The word count includes the
+abstract, text with in-text citations, figure and table captions, appendices and
+acknowledgments; an equation is one word. It excludes title, authors,
+affiliations, keywords, key points, PLS, table text, Open Research, references
+and SI. `texcount` directive comments implement this:
 
 | Block | Start marker | End marker |
 |-------|-------------|-----------|
 | `\title{}` → `\end{keypoints}` | `%TC:ignore` (before `\title`) | `%TC:endignore` (after `\end{keypoints}`) |
 | Plain Language Summary | `%TC:ignore` (before `\section*{Plain Language Summary}`) | `%TC:endignore` (after PLS text) |
-| Endmatter → SI header | `%TC:ignore` (prepended to `em_text`) | `%TC:endignore` (in `_AGU_CLOSE`, before `\end{document}`) |
+| Open Research + COI | `%TC:ignore` (prepended to `em_text`) | `%TC:endignore` (before `\acknowledgments`) |
+| Bibliography → end of SI | `%TC:ignore` (after the acknowledgments text) | `%TC:endignore` (in `_AGU_CLOSE`, before `\end{document}`) |
 
 The `\begin{abstract}...\end{abstract}` block and body sections are outside all
 ignore blocks and are counted normally. The appendix (§4.11) is also outside
 every ignore block — it is prepended to `em_text` *before* its leading
 `%TC:ignore`, so it counts the same as body text.
 
-A publication-unit guidance comment is injected between `\journalname{}` and
-`\begin{document}` (two `%`-prefixed lines explaining the 25 PU limit, word-count
-exclusions, and the 12 PU limit for GRL letters).
+Captions are never wrapped (unlike AMS). Table cells need no marker: `texcount`
+skips `tabular` content by default.
+
+Count with `texcount -sum` (user alias `tc_agu`): the default weights add
+captions and count each inline or display equation as one word. The AMS weights
+(`tc_ams`) drop captions and must not be used here.
+
+Known undercount: `texcount` gives `\cite{...}` 0 words and `\citeA{...}` 1 per
+key, but AGU counts in-text citations. Add about 4 words per cited paper
+(`slides-mjo-v9`: 64 `\cite` keys, about 250 words). No `%TC` directive can
+count per key, so this is documented in the README and the output, not fixed.
+
+A guidance comment is injected between `\journalname{}` and `\begin{document}`:
+the 25 PU and 12 PU (GRL) limits, the rule above, and the count command with the
+citation caveat.
 
 ### 4.11 Appendix (`extract_appendix`, `_build_appendix_block`; added 2026-09-15)
 
@@ -407,6 +425,8 @@ and `_wrap_equations_linenomath` like the rest of the body.
 | Multi-affiliation `\inst{1,2}` (also `\inst{1, 2}`, `\inst{1}\inst{2}`) | `\affil{1,2}` in the byline, `$^{1,2}$` in the SI header (2026-12-28) |
 | `\inst{N}` with no matching entry in `\institute{}` | **Open item (noted 2026-12-28).** Silent placeholder affiliation text. See `beamer_to_ams_spec.md` §6 for the decision to make |
 | `\\[4pt]` line break mistaken for display math | **Open item (found 2026-12-25).** `_wrap_equations_linenomath` matches `\[` inside `\\[4pt]` and wraps everything up to the next `\]` in `linenomath*`, splitting the enclosing environment (`neuralGCM-TC/slides-paper-outline-v5`: 8 errors in AGU, 0 in AMS). Decision to make: require that `\[` is not preceded by a backslash (likely a one-line lookbehind), and whether to check other `\[` patterns in the scripts at the same time |
+| Main-text section after the SI in the deck | **Open item (found 2026-12-28).** `\section{Conclusions}` after the Supplemental section (`neuralGCM-wx/grl_slides`) is output inside the SI: not counted (about 295 words there), and cut by `extract_main.py`. No warning is given. Decide: have the converter warn when a non-SI section follows the SI (it cannot tell a misplaced section from an SI section by name alone), or leave it to deck order |
+| Conflict of Interest in the word count | AGU's list does not mention it; excluded here along with Open Research |
 | Nested list kept as a list in AGU output | **Open item (found 2026-12-25).** AGU does not allow bulleted lists in the text (README), but nested lists are now kept in both formats. For now the README's AGU checklist says to rewrite them as prose. Decide: leave it to the checklist, or have `beamer_to_agu.py` print a one-line warning when a kept list falls in the main text (not the SI) |
 
 ---
@@ -468,3 +488,4 @@ and `_wrap_equations_linenomath` like the rest of the body.
 | 2026-12-25 | Shared (`beamer_common.py`): lists nested in a list item are kept as lists; the outer list is still flattened (user decision). Before, `_flatten_lists` used a non-greedy regex that closed the outer list at the first `\end{enumerate|itemize}`, i.e. the inner one, giving `\begin{itemize}.` mid-paragraph and a stray `\end{enumerate}` (LaTeX errors in `neuralGCM-TC/slides-mjo-v9`, last frame; user report). New depth-aware helper `_split_list_items` (`beamer_to_ams_spec.md` §4.6 step 7). **Regression test added**: fixture frame *Nested Lists* (three levels) and `_check_nested_lists`, run on both formats; fails on the pre-fix code in both. Verified: `slides-mjo-v9` compiles with 0 errors in AGU and AMS; old vs new output for 43 real decks × 2 formats differs in 15 decks, and the diffs inspected were nested lists, apart from `ENSO-SCS-CFSv2-maps/slides1.tex`, whose source has an unclosed frame | Yes |
 | 2026-12-25 | Shared (`beamer_common.py`), from a `/code-review` of `a29bb32..HEAD` (§4.6 steps 6–7 of `beamer_to_ams_spec.md`): (1) text directly above a rebuilt float was joined onto its `%TC:ignore` line, commenting out the caption and `\end{figure}` (AMS); floats are now set off by a blank line. (2) A `\captionof{table}` beside a captionless figure or a bare `\includegraphics` was taken by the figure, so `\ref` gave a figure number; ownership is now decided in `_parse_figure_caption`, before the caption type is dropped. (3) A `\label` already in a captionless float ended up before the moved caption (`\ref` gave the section number); it now follows the caption. (4) Beamer list options (`[<+->]`, `[(a)]`) and `\item<...>` overlay specs are stripped from all lists. (5) No stray period after a nested list wrapped in `center`/`block`/a brace group, or after a float ending an item. **Regression tests added**: `check_caption_move_unit`, `check_nested_list_markup_unit`; both fail on the pre-fix code. Verified: a small deck with bugs 1–5 compiles with 0 errors in both formats (before: no PDF in AMS, 1 error in AGU); 41 real decks × 2 formats, 24 outputs changed, and the diffs inspected were float spacing and stray periods | Yes |
 | 2026-12-28 | Multi-affiliation authors supported: `\inst{1,2}` → `\affil{1,2}`, numbers in deck order. Shared parser change (`_split_authors`, `_parse_inst_blocks`) and tests — see `beamer_to_ams_spec.md` sync log 2026-12-28. AGU-only: `_build_si_header` now writes braced superscripts (`$^{1,2}$`, was `$^1$`), since `$^1,2$` would raise only the first number | Yes |
+| 2026-12-28 | Acknowledgments now counted (§4.10): they were inside the endmatter `%TC:ignore`, but AGU's publication-fees page lists them as included. `convert()` closes the region before `\acknowledgments` and reopens it after. PU guidance comment rewritten to the current rule, with the count command and citation caveat. New test `_check_agu_word_count` (what is counted, what is ignored, marker pairing); the acknowledgments and comment checks fail on the pre-fix code. Real decks, `texcount -sum`: `slides-mjo-v9` 4160→4200, `grl_slides` 2870→2949, `enso-global-temperature-slides-v11` 3456→3495, each by the length of its acknowledgments; the last also compiled and passed `extract_main.py` with the same count | Yes |

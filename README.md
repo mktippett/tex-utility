@@ -206,7 +206,7 @@ Things to fill in before sending to coauthors:
   `\maketitle` to 120 words and uncomment it, or delete it
 - Check `\bibliographystyle{}` is `ametsocV6` — the deck's style is copied
   verbatim, so a `plainnat` deck needs fixing here (or in the deck)
-- Run `texcount -sum=1,1,0,0,0,1,1 <output>_manuscript.tex` (shell alias `tc`)
+- Run `texcount -sum=1,1,0,0,0,1,1 <output>_manuscript.tex` (shell alias `tc_ams`)
   for the word count: **Sum count** = body words under AMS's limit, **Words
   outside text** = abstract (limit 250). `%TC:ignore` markers exclude
   title/authors/affiliation, all captions (including floats the deck wrote
@@ -226,8 +226,18 @@ Things to fill in before sending to coauthors:
   allow in the text; search for `\begin{itemize}` and rewrite as prose
 - If sentinels were used: review extracted Open Research, COI, Acknowledgments text
 - If sentinels were not used: fill in the stub placeholders for those three sections
-- Run `texcount <output>_agu.tex` to get a word count; `%TC:ignore` markers are already
-  in place to exclude title metadata, key points, PLS, and endmatter per AGU rules
+- Run `texcount -sum <output>_agu.tex` (shell alias `tc_agu`) for the word
+  count: **Sum count** = abstract, body, captions, appendixes and
+  acknowledgments, with each equation as one word. `%TC:ignore` markers
+  exclude title metadata, key points, PLS, Open Research, COI, references and
+  SI. Don't use `tc_ams` here: it leaves out the captions, which AGU counts
+- Length in publication units: **PU = words/500 + figures + tables** (main text
+  only). GRL's limit is 12; most other journals charge excess page fees above 25
+- The count runs low on citations: AGU counts in-text citations, but `texcount`
+  counts `\cite` as 0 words and `\citeA` as 1. Add about 4 words per cited
+  paper (64 citations is about 250 words, or half a PU)
+- Rules: <https://www.agu.org/publications/authors/journals/publication-fees>
+  (checked 2026-12-28; COI is not mentioned there, and is excluded here)
 
 ---
 
@@ -663,8 +673,8 @@ main text, and `main-and-si-SI.pdf` for the SI.
 - Figures use `\noindent\includegraphics[width=\textwidth]{...}` (no `\centering`)
 - Publication-unit guidance comment inserted between `\journalname{}` and `\begin{document}`
 - `%TC:ignore` / `%TC:endignore` markers for `texcount`: title+key-points block ignored,
-  PLS ignored, endmatter+bibliography+SI ignored; abstract, body, and the
-  appendix are counted
+  PLS ignored, Open Research+COI ignored, bibliography+SI ignored; abstract,
+  body, captions, the appendix, and the acknowledgments are counted
 
 ---
 

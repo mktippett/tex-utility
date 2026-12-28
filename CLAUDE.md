@@ -54,8 +54,12 @@ tools for `~/tex/bib`. User-facing docs: `README.md`. Behavior and history:
   item) and appendixes count; title page, abstract, captions, references
   and SI are excluded. The abstract goes to the "words outside text" counter
   via `%TC:macro \abstract [other]`; count with
-  `texcount -sum=1,1,0,0,0,1,1` (user alias `tc`): Sum = body, outside
+  `texcount -sum=1,1,0,0,0,1,1` (user alias `tc_ams`): Sum = body, outside
   text = abstract. Plain `-sum` adds the abstract to the Sum.
-- **AGU**: captions and abstract count; key points / PLS are excluded.
+- **AGU** (PU = words/500 + figures + tables): abstract, body, captions,
+  appendixes and acknowledgments count; title page, key points, PLS, Open
+  Research, COI, references and SI are excluded. Count with `texcount -sum`
+  (user alias `tc_agu`), never the AMS weights, which drop captions. In-text
+  citations count for AGU but `texcount` misses most of them.
 - `%TC:macro` cannot zero a region under `-sum`; only `%TC:ignore` wrapping
   or `-sum=` weights can.

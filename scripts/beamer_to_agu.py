@@ -340,7 +340,9 @@ def _build_agu_preamble(title, authors_block, affiliation_lines,
 
 %For most journals, Research Articles are allowed to be up to 25 publication units (PU), where 1 PU is 500 words or 1 display element (figure or table). Research Letters for Geophysical Research Letters have a maximum length of 12 publication units. Longer papers are not considered in GRL and will be returned for shortening.
 
-%Word count does NOT include the title, authors, affiliations, key points, keywords, text in tables (but not captions) and references. Longer papers are assessed an excess length fee. For most journals, Commentaries are limited to 6 publication units (recommended length is about 2000 words and 1-2 figures).
+%PU = words/500 + number of figures + number of tables. Word count includes the abstract, text (and in-text citations), figure and table captions, appendices, and acknowledgments; an equation counts as one word. It excludes the title, authors, affiliations, keywords, key points, plain language summary, table text, Open Research section, references, and supporting information. Longer papers are assessed an excess page fee. For most journals, Commentaries are limited to 6 publication units (recommended length is about 2000 words and 1-2 figures).
+
+%Count words with: texcount -sum (shell alias tc_agu). It counts \cite as 0 words and \citeA as 1, so the true count is higher by about 4 words per cited paper.
 
 \begin{{document}}
 
@@ -490,6 +492,12 @@ def convert(input_path, output_path, journal=None):
             endmatter_pieces.append(agu_header + '\n' + processed.strip())
         else:
             endmatter_pieces.append(_STUBS[label])
+        # AGU counts acknowledgments but not Open Research or references, so
+        # step out of the endmatter's %TC:ignore region (a toggle, not nested)
+        # for this one piece.
+        if label == 'ACKS':
+            endmatter_pieces[-1] = ('%TC:endignore\n\n' + endmatter_pieces[-1]
+                                    + '\n\n%TC:ignore')
 
     bib_file = _extract_bib_file(src)
     bib_line = r'\bibliography{' + bib_file + '}'
@@ -503,8 +511,9 @@ def convert(input_path, output_path, journal=None):
     # SI scaffold (cover page + checklist) only when the deck has an SI
     # section; a no-SI paper gets endmatter + bibliography and no %% SI_BEGIN
     # (run extract_main.py with --no-si on such a manuscript).
-    # Appendix goes ahead of the leading %TC:ignore -- unlike the endmatter/
-    # bibliography, it counts toward AGU's word count same as the main body.
+    # Appendix goes ahead of the leading %TC:ignore -- unlike Open Research/
+    # COI/bibliography, it counts toward AGU's word count same as the main body
+    # (as do the acknowledgments, which carry their own markers, see above).
     em_text = '%TC:ignore\n\n' + '\n\n'.join(endmatter_pieces) + '\n\n' + bib_line
     if appendix_block:
         em_text = appendix_block + '\n\n' + em_text

@@ -122,7 +122,46 @@ def _check_nested_lists(text):
           flags=re.MULTILINE)
 
 
+def _check_agu_word_count(text):
+    """What AGU counts (agu.org publication-fees page, 2026-12-28): abstract,
+    body, captions, appendix and acknowledgments; not title, key points, PLS,
+    Open Research, references or SI. Acknowledgments used to be excluded."""
+    counted, ignored, on = [], [], True
+    for line in text.split(r'\begin{document}', 1)[1].splitlines():
+        if line.strip() in ('%TC:ignore', '%TC:endignore'):
+            # an on/off toggle: a marker that changes nothing is a nested pair
+            if on != (line.strip() == '%TC:ignore'):
+                _failures.append('  FAIL  AGU word count: unpaired/nested TC marker')
+            on = line.strip() == '%TC:endignore'
+        else:
+            (counted if on else ignored).append(line)
+    counted, ignored = '\n'.join(counted), '\n'.join(ignored)
+    for name, pat in [
+            ('abstract',         r'\\begin\{abstract\}'),
+            ('body',             r'\\section\{Introduction\}'),
+            ('figure caption',   r'\\caption\{Spatial pattern of EOF-1'),
+            ('table caption',    r'\\caption\{Comparison of forecast'),
+            ('prebuilt caption', r'\\caption\{Prebuilt float caption'),
+            ('appendix',         r'\\section\{Extended Derivation\}'),
+            ('appendix caption', r'\\caption\{Field significance test'),
+            ('acknowledgments',  r'\\acknowledgments\s+Supported by NSF grant')]:
+        check(f'AGU word count includes {name}', counted, pat)
+    for name, pat in [
+            ('title',         r'\\title\{'),
+            ('key points',    r'\\begin\{keypoints\}'),
+            ('PLS',           r'\\section\*\{Plain Language Summary\}'),
+            ('Open Research', r'\\section\*\{Open Research Section\}'),
+            ('COI',           r'\\section\*\{Conflict of Interest\}'),
+            ('references',    r'\\bibliography\{refs\}'),
+            ('SI',            r'\\caption\{SI prebuilt caption')]:
+        check(f'AGU word count excludes {name}', ignored, pat)
+    check('AGU length note lists acknowledgments as counted', text,
+          r'^%PU = words/500.*includes.*acknowledgments;.*excludes.*Open Research',
+          flags=re.MULTILINE)
+
+
 def check_agu(text):
+    _check_agu_word_count(text)
     check('column env tags stripped', text, r'\\(begin|end)\{column\}', present=False)
     check('column env content kept',  text, r'Left column environment content')
     # --- preamble metadata ---
